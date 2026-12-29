@@ -283,7 +283,7 @@ details.more summary::-webkit-details-marker{display:none}
 <div class="sheet" id="onb" role="dialog" aria-label="Comment ça marche">
   <div class="in">
     <div class="grab"></div>
-    <div class="step on"><div class="art"><i class="ti ti-world-search"></i></div><h2>On cherche partout</h2><p>Les annonces de 8 sites, réunies ici et mises à jour trois fois par jour.</p></div>
+    <div class="step on"><div class="art"><i class="ti ti-world-search"></i></div><h2>On cherche partout</h2><p>Les annonces de 8 sites, réunies ici et mises à jour deux fois par semaine.</p></div>
     <div class="step"><div class="art"><i class="ti ti-adjustments-horizontal"></i></div><h2>Vous filtrez</h2><p>Budget, surface, quartier. Seul ce qui vous correspond reste.</p></div>
     <div class="step"><div class="art"><i class="ti ti-heart"></i></div><h2>Vous triez</h2><p>Un cœur pour garder, une croix pour ne plus revoir. Tout reste sur votre téléphone.</p></div>
     <div class="dots" id="dots"><i class="on"></i><i></i><i></i></div>
@@ -313,7 +313,9 @@ let ST={theme:"haussmann",onboarded:false,lastSeen:0,prevSeen:0,f:{...DEF_F},tri
 try{const o=JSON.parse(localStorage.getItem(KEY)||"{}");ST={...ST,...o,f:{...DEF_F,...(o.f||{})},tri:o.tri||{}}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}}
 const tri=id=>ST.tri[id]||(ST.tri[id]={});
-function setTri(id,patch){const t=tri(id);Object.assign(t,patch,{at:Date.now()});save()}
+function setTri(id,patch){const t=tri(id);Object.assign(t,patch,{at:Date.now()});snapFav(id);save()}
+/* Copie des favoris : si l'annonce est retirée du site, le favori et sa note restent visibles, marqués « Plus en ligne » */
+function snapFav(id){const t=tri(id);const l=DATA.listings.find(x=>x.id===id);if(t.fav&&l)t.copie=l;else if(!t.fav)delete t.copie}
 
 /* ---------- Thèmes ---------- */
 const THEMES=[["haussmann","Haussmann",["#F1EDE4","#2F5D50","#C9A86A"]],["metro","Métro",["#F3F4F7","#2747A6","#E9B51F"]],["nuit","Métro nuit",["#14151F","#9A8CFF","#4FD6B0"]]];
@@ -340,6 +342,7 @@ async function load(){
   const nNew=DATA.listings.filter(isNew).length;
   const b=$("#newBadge");b.textContent=nNew>99?"99+":nNew;b.classList.toggle("hidden",!nNew||!ST.prevSeen);
   if(ST.onboarded)$("#startLbl").textContent="Voir les annonces";
+  Object.keys(ST.tri).forEach(snapFav);save();
   renderAll();
 }
 function rel(t){const m=Math.round((Date.now()-t)/60000);if(m<60)return `il y a ${Math.max(1,m)} min`;const h=Math.round(m/60);if(h<48)return `il y a ${h} h`;return `le ${new Date(t).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}`}
@@ -416,7 +419,7 @@ function card(l){
     l.ascenseur&&`<span title="Ascenseur"><i class="ti ti-elevator"></i></span>`,
     l.dpe&&`<span title="DPE"><i class="ti ti-leaf"></i>${esc(l.dpe)}</span>`,
   ].filter(Boolean).join("");
-  const pill=al.length?`<span class="pill warn"><i class="ti ti-alert-triangle"></i>${al.length}</span>`:isNew(l)&&!t.seen?`<span class="pill new">Nouveau</span>`:l.particulier?`<span class="pill part">Particulier</span>`:"";
+  const pill=l.retiree?`<span class="pill warn">Plus en ligne</span>`:al.length?`<span class="pill warn"><i class="ti ti-alert-triangle"></i>${al.length}</span>`:isNew(l)&&!t.seen?`<span class="pill new">Nouveau</span>`:l.particulier?`<span class="pill part">Particulier</span>`:"";
   const urls=(l.urls||[]).map(safeUrl).filter(Boolean);
   const li=(arr,cls,ic)=>arr&&arr.length?`<ul class="${cls}">${arr.map(x=>`<li><i class="ti ${ic}"></i><span>${esc(x)}</span></li>`).join("")}</ul>`:"";
   const kv=[["Charges",l.charges!=null&&fmt(l.charges)+" €"],["€ / m²",m2&&fmt(m2)+" €"],["Honoraires",l.honoraires!=null&&(l.honoraires?fmt(l.honoraires)+" €":"Aucun")],["Logement",l.meuble===true?"Meublé":l.meuble===false?"Vide":null],["Disponible",l.disponibilite],["Annonceur",l.particulier?"Particulier":l.agence]].filter(x=>x[1]);
@@ -461,7 +464,9 @@ function renderList(reset){
 }
 let seg="fav";
 function renderFavs(){
-  const rows=DATA.listings.filter(l=>seg==="fav"?tri(l.id).fav:tri(l.id).out).sort((a,b)=>(tri(b.id).at||0)-(tri(a.id).at||0));
+  const live=new Set(DATA.listings.map(l=>l.id));
+  const gone=seg==="fav"?Object.entries(ST.tri).filter(([id,t])=>t.fav&&t.copie&&!live.has(id)).map(([,t])=>({...t.copie,retiree:true})):[];
+  const rows=[...DATA.listings.filter(l=>seg==="fav"?tri(l.id).fav:tri(l.id).out),...gone].sort((a,b)=>(tri(b.id).at||0)-(tri(a.id).at||0));
   $("#favList").innerHTML=rows.length?rows.map(card).join(""):`<div class="empty"><i class="ti ${seg==="fav"?"ti-heart":"ti-x"}"></i>${seg==="fav"?"Touchez le cœur d'une annonce pour la garder ici.":"Les annonces écartées arrivent ici. Vous pouvez les remettre."}</div>`;
 }
 $$(".seg button").forEach(b=>b.onclick=()=>{seg=b.dataset.seg;$$(".seg button").forEach(x=>x.classList.toggle("on",x===b));renderFavs()});
