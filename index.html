@@ -419,7 +419,7 @@ function card(l){
     l.ascenseur&&`<span title="Ascenseur"><i class="ti ti-elevator"></i></span>`,
     l.dpe&&`<span title="DPE"><i class="ti ti-leaf"></i>${esc(l.dpe)}</span>`,
   ].filter(Boolean).join("");
-  const pill=l.retiree?`<span class="pill warn">Plus en ligne</span>`:al.length?`<span class="pill warn"><i class="ti ti-alert-triangle"></i>${al.length}</span>`:isNew(l)&&!t.seen?`<span class="pill new">Nouveau</span>`:l.particulier?`<span class="pill part">Particulier</span>`:"";
+  const pill=l.reprise?`<span class="pill part">Reprise</span>`:l.retiree?`<span class="pill warn">Plus en ligne</span>`:al.length?`<span class="pill warn"><i class="ti ti-alert-triangle"></i>${al.length}</span>`:isNew(l)&&!t.seen?`<span class="pill new">Nouveau</span>`:l.particulier?`<span class="pill part">Particulier</span>`:"";
   const urls=(l.urls||[]).map(safeUrl).filter(Boolean);
   const li=(arr,cls,ic)=>arr&&arr.length?`<ul class="${cls}">${arr.map(x=>`<li><i class="ti ${ic}"></i><span>${esc(x)}</span></li>`).join("")}</ul>`:"";
   const kv=[["Charges",l.charges!=null&&fmt(l.charges)+" €"],["€ / m²",m2&&fmt(m2)+" €"],["Honoraires",l.honoraires!=null&&(l.honoraires?fmt(l.honoraires)+" €":"Aucun")],["Logement",l.meuble===true?"Meublé":l.meuble===false?"Vide":null],["Disponible",l.disponibilite],["Annonceur",l.particulier?"Particulier":l.agence]].filter(x=>x[1]);
@@ -465,7 +465,7 @@ function renderList(reset){
 let seg="fav";
 function renderFavs(){
   const live=new Set(DATA.listings.map(l=>l.id));
-  const gone=seg==="fav"?Object.entries(ST.tri).filter(([id,t])=>t.fav&&t.copie&&!live.has(id)).map(([,t])=>({...t.copie,retiree:true})):[];
+  const gone=seg==="fav"?Object.entries(ST.tri).filter(([id,t])=>t.fav&&t.copie&&!live.has(id)).map(([,t])=>({...t.copie,retiree:!t.copie.reprise})):[];
   const rows=[...DATA.listings.filter(l=>seg==="fav"?tri(l.id).fav:tri(l.id).out),...gone].sort((a,b)=>(tri(b.id).at||0)-(tri(a.id).at||0));
   $("#favList").innerHTML=rows.length?rows.map(card).join(""):`<div class="empty"><i class="ti ${seg==="fav"?"ti-heart":"ti-x"}"></i>${seg==="fav"?"Touchez le cœur d'une annonce pour la garder ici.":"Les annonces écartées arrivent ici. Vous pouvez les remettre."}</div>`;
 }
